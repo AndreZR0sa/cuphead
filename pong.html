@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-br">
 <head>
-    <title>Cyber Pong - Final Stable Version</title>
+    <meta charset="UTF-8">
+    <title>Cyber Pong - Ultimate Edition</title>
     <script src="https://unpkg.com/kaboom@3000.0.1/dist/kaboom.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@700;900&display=swap" rel="stylesheet">
     <style>
@@ -11,185 +12,257 @@
 </head>
 <body>
 <script>
-    const k = kaboom({
-        background: [26, 0, 51], 
-        global: true,
-    });
+    const k = kaboom({ background: [26, 0, 51], global: true });
 
     loadFont("roboto", "https://fonts.gstatic.com/s/roboto/v30/KFOmCnqEu92Fr1Mu4mxKKTU1Kg.woff2");
 
     const COL_BLUE = rgb(0, 240, 255);   
     const COL_PINK = rgb(255, 0, 200);   
-    const COL_PURPLE = rgb(26, 0, 51);   
     const COL_BLACK = rgb(0, 0, 0);      
+    const COL_WHITE = rgb(255, 255, 255);
 
-    let INITIAL_BALL_SPEED = 400;
-    let currentBallSpeed = 400;
+    let INITIAL_BALL_SPEED = 450;
+    let currentBallSpeed = 450;
     let score1 = 0; score2 = 0;
+    let gameTime = 0;
     let isPaused = false;
-    let isSoloMode = false;
+    let gameMode = "solo"; 
     let difficultyMode = "normal";
     let ACCELERATION = 30;
     let nameP1 = "PLAYER 1";
     let nameP2 = "PLAYER 2";
 
-    const PADDLE_SPEED = 700;
-    const WIN_SCORE = 5;
+    const PADDLE_SPEED = 750;
+    const WIN_SCORE = 10;
 
     function robotoText(content, size, alignMode = "left") {
         return text(content, { size: size, font: "roboto", align: alignMode });
     }
 
+    function addBackButton(targetScene) {
+        const btn = add([
+            rect(140, 40, {radius: 4}), 
+            pos(center().x, height() - 60), 
+            anchor("center"), area(), color(COL_BLACK), outline(2, COL_WHITE), "backBtn"
+        ]);
+        btn.add([robotoText("VOLTAR", 14, "center"), anchor("center"), color(COL_WHITE)]);
+        onClick("backBtn", () => go(targetScene));
+    }
+
     // --- CENAS ---
 
     scene("menu_mode", () => {
-        add([robotoText("CYBER PONG", 64), pos(center().x, center().y - 120), anchor("center"), color(COL_BLUE)]);
-        const b1 = add([rect(320, 60, {radius: 4}), pos(center().x, center().y - 20), anchor("center"), area(), color(COL_BLACK), outline(2, COL_BLUE), "solo"]);
-        b1.add([robotoText("SOLO (Vs IA)", 18), anchor("center"), color(COL_BLUE)]);
-        const b2 = add([rect(320, 60, {radius: 4}), pos(center().x, center().y + 60), anchor("center"), area(), color(COL_BLACK), outline(2, COL_PINK), "local"]);
-        b2.add([robotoText("LOCAL (2 PLAYERS)", 18), anchor("center"), color(COL_PINK)]);
-        
-        onClick("solo", () => { isSoloMode = true; go("name_input"); });
-        onClick("local", () => { isSoloMode = false; go("name_input"); });
+        score1 = 0; score2 = 0; gameTime = 0;
+        add([robotoText("CYBER PONG", 64, "center"), pos(center().x, center().y - 150), anchor("center"), color(COL_BLUE)]);
+        const modes = [
+            { label: "SOLO (Vs IA)", id: "solo", col: COL_BLUE },
+            { label: "PVP LOCAL (1v1)", id: "local", col: COL_PINK },
+            { label: "COOP SQUAD (2v2 vs IA)", id: "coop2x2", col: COL_BLUE }
+        ];
+        modes.forEach((m, i) => {
+            const btn = add([rect(350, 50, {radius: 4}), pos(center().x, center().y - 30 + (i * 65)), anchor("center"), area(), color(COL_BLACK), outline(2, m.col), m.id]);
+            btn.add([robotoText(m.label, 16, "center"), anchor("center"), color(m.col)]);
+            onClick(m.id, () => { gameMode = m.id; go("name_input"); });
+        });
     });
 
     scene("name_input", () => {
-        let step = 1;
-        let currentInput = "";
-        const title = add([robotoText(isSoloMode ? "SEU NOME:" : "NOME JOGADOR 1:", 24), pos(center().x, center().y - 80), anchor("center"), color(COL_PINK)]);
-        const inputDisplay = add([robotoText("_", 42), pos(center().x, center().y), anchor("center"), color(COL_BLUE)]);
-        
-        onCharInput((ch) => { if (currentInput.length < 12) { currentInput += ch.toUpperCase(); inputDisplay.text = currentInput; } });
+        let step = 1; let currentInput = "";
+        const title = add([robotoText("NOME JOGADOR 1:", 24, "center"), pos(center().x, center().y - 80), anchor("center"), color(COL_PINK)]);
+        const inputDisplay = add([robotoText("_", 42, "center"), pos(center().x, center().y), anchor("center"), color(COL_BLUE)]);
+        onCharInput((ch) => { if (currentInput.length < 10) { currentInput += ch.toUpperCase(); inputDisplay.text = currentInput; } });
         onKeyPress("backspace", () => { currentInput = currentInput.substring(0, currentInput.length - 1); inputDisplay.text = currentInput || "_"; });
         onKeyPress("enter", () => {
             if (currentInput.trim() === "") return;
             if (step === 1) {
                 nameP1 = currentInput;
-                if (isSoloMode) go("menu_difficulty");
+                if (gameMode === "solo") { nameP2 = "IA UNIT"; go("menu_difficulty"); }
                 else { step = 2; currentInput = ""; inputDisplay.text = "_"; title.text = "NOME JOGADOR 2:"; }
             } else { nameP2 = currentInput; go("menu_difficulty"); }
         });
+        addBackButton("menu_mode");
     });
 
     scene("menu_difficulty", () => {
-        add([robotoText("DIFICULDADE", 28), pos(center().x, center().y - 150), anchor("center"), color(COL_PINK)]);
-        
+        add([robotoText("DIFICULDADE", 28, "center"), pos(center().x, center().y - 180), anchor("center"), color(COL_PINK)]);
         const configs = [
-            { label: "EASY", speed: 300, acc: 15, id: "easy", iaName: "IA EASY" },
-            { label: "NORMAL", speed: 500, acc: 35, id: "normal", iaName: "IA NORMAL" },
-            { label: "HARD", speed: 800, acc: 60, id: "hard", iaName: "IA HARD" }
+            { label: "EASY", speed: 350, acc: 10, id: "easy" },
+            { label: "NORMAL", speed: 550, acc: 30, id: "normal" },
+            { label: "HARD", speed: 850, acc: 60, id: "hard" },
+            { label: "PROTOCOL: EXTREME", speed: 1000, acc: 80, id: "extreme" } // NERFADO: speed 1200->1000, acc 120->80
         ];
-
         configs.forEach((cfg, i) => {
-            const b = add([rect(300, 50, {radius: 4}), pos(center().x, center().y - 50 + (i * 65)), anchor("center"), area(), color(COL_BLACK), outline(2, COL_BLUE), cfg.id]);
-            b.add([robotoText(cfg.label, 18), anchor("center"), color(COL_BLUE)]);
-            
-            onClick(cfg.id, () => { 
-                INITIAL_BALL_SPEED = cfg.speed; 
-                ACCELERATION = cfg.acc; 
-                difficultyMode = cfg.id;
-                if(isSoloMode) nameP2 = cfg.iaName;
-                go("game"); 
-            });
+            const b = add([rect(320, 45, {radius: 4}), pos(center().x, center().y - 50 + (i * 60)), anchor("center"), area(), color(COL_BLACK), outline(2, cfg.id === "extreme" ? COL_PINK : COL_BLUE), cfg.id]);
+            b.add([robotoText(cfg.label, 16, "center"), anchor("center"), color(cfg.id === "extreme" ? COL_PINK : COL_BLUE)]);
+            onClick(cfg.id, () => { INITIAL_BALL_SPEED = cfg.speed; ACCELERATION = cfg.acc; difficultyMode = cfg.id; go("game"); });
         });
-
-        // --- BOTÃO DE VOLTAR RECUPERADO ---
-        const btnBack = add([
-            rect(150, 40, {radius: 4}), 
-            pos(center().x, center().y + 180), 
-            anchor("center"), 
-            area(), 
-            color(COL_BLACK), 
-            outline(2, rgb(150,150,150)), 
-            "backToMenu"
-        ]);
-        btnBack.add([robotoText("VOLTAR", 14), anchor("center"), color(rgb(150,150,150))]);
-        
-        onClick("backToMenu", () => go("menu_mode"));
+        addBackButton("name_input");
     });
 
     scene("game", () => {
         currentBallSpeed = INITIAL_BALL_SPEED;
-        score1 = 0; score2 = 0; isPaused = false;
+        isPaused = false;
+        gameTime = 0;
 
-        for (let y = 0; y < height(); y += 30) {
-            add([rect(4, 15), pos(width() / 2, y + 15), anchor("center"), color(COL_PINK), opacity(0.2), z(-1)]);
+        // --- LINHA CENTRAL ---
+        for (let i = 0; i < height(); i += 40) {
+            add([
+                rect(4, 20),
+                pos(center().x, i + 10),
+                anchor("center"),
+                color(COL_WHITE),
+                opacity(0.15),
+                z(-2)
+            ]);
         }
 
-        const p1 = add([rect(15, 110), pos(40, height()/2), anchor("center"), area(), color(COL_BLUE), outline(3, COL_BLUE), "paddle"]);
-        const p2 = add([rect(15, 110), pos(width()-40, height()/2), anchor("center"), area(), color(COL_PINK), outline(3, COL_PINK), "paddle"]);
-        const ball = add([circle(10), pos(center()), anchor("center"), area(), color(COL_BLUE), outline(4, COL_BLUE), { vel: vec2(INITIAL_BALL_SPEED, INITIAL_BALL_SPEED) }, "ball"]);
-        
-        const scoreLabel = add([robotoText("00  00", 72, "center"), pos(center().x, 80), anchor("center"), color(COL_PINK), opacity(0.8)]);
-        add([robotoText(nameP1, 16), pos(80, 40), color(COL_BLUE)]);
-        add([robotoText(nameP2, 16), pos(width() - 80, 40), anchor("topright"), color(COL_PINK)]);
+        // HUD
+        const timerLabel = add([robotoText("00:00", 20), pos(30, 30), fixed(), color(COL_WHITE)]);
+        const speedLabel = add([robotoText("SPEED: 0", 20, "right"), pos(width()-30, 30), anchor("topright"), fixed(), color(COL_WHITE)]);
+        const scoreLabel = add([robotoText("00   00", 72, "center"), pos(center().x, 80), anchor("center"), color(COL_PINK), opacity(0.5), z(-1)]);
+
+        const pSize = gameMode === "coop2x2" ? 85 : 120;
+        if (gameMode === "coop2x2") {
+            add([rect(15, pSize), pos(40, height()*0.3), anchor("center"), area(), color(COL_BLUE), outline(3, COL_BLUE), "p1", "paddle", "team1"]);
+            add([rect(15, pSize), pos(40, height()*0.7), anchor("center"), area(), color(COL_BLUE), outline(3, COL_BLUE), "p2_coop", "paddle", "team1"]);
+            add([rect(15, pSize), pos(width()-40, height()*0.3), anchor("center"), area(), color(COL_PINK), outline(3, COL_PINK), "ia1", "paddle", "team2"]);
+            add([rect(15, pSize), pos(width()-40, height()*0.7), anchor("center"), area(), color(COL_PINK), outline(3, COL_PINK), "ia2", "paddle", "team2"]);
+        } else {
+            add([rect(15, pSize), pos(40, height()/2), anchor("center"), area(), color(COL_BLUE), outline(3, COL_BLUE), "p1", "paddle", "team1"]);
+            const p2Tag = gameMode === "solo" ? "ia_solo" : "p2";
+            add([rect(15, pSize), pos(width()-40, height()/2), anchor("center"), area(), color(COL_PINK), outline(3, COL_PINK), p2Tag, "paddle", "team2"]);
+        }
+
+        const ball = add([circle(10), pos(center()), anchor("center"), area(), color(COL_WHITE), outline(4, COL_WHITE), { vel: vec2(INITIAL_BALL_SPEED, INITIAL_BALL_SPEED), isFake: false }, "ball", "realBall"]);
+
+        loop(1, () => { 
+            if (!isPaused) {
+                gameTime++;
+                currentBallSpeed += ACCELERATION;
+                const mins = Math.floor(gameTime / 60).toString().padStart(2, '0');
+                const secs = (gameTime % 60).toString().padStart(2, '0');
+                timerLabel.text = `${mins}:${secs}`;
+                speedLabel.text = `SPEED: ${Math.floor(currentBallSpeed)}`;
+            }
+        });
+
+        // --- POWER UPS ---
+        loop(5, () => {
+            if (isPaused || get("powerup").length > 0) return;
+            const types = [
+                { name: "BIG", col: COL_BLUE, out: COL_PINK, size: 30 },
+                { name: "FAKE", col: rgb(255, 255, 0), out: COL_WHITE, size: 15 },
+                { name: "FAST", col: rgb(255, 0, 0), out: COL_WHITE, size: 22 }
+            ];
+            const type = choose(types);
+            const p = add([
+                circle(type.size), pos(rand(200, width()-200), rand(150, height()-150)),
+                area(), color(type.col), outline(4, type.out), z(10), "powerup", { type: type.name }
+            ]);
+            wait(15, () => { if (p.exists()) destroy(p); });
+        });
+
+        onCollide("ball", "powerup", (b, p) => {
+            const side = b.vel.x > 0 ? "team1" : "team2";
+            if (p.type === "BIG") {
+                get(side).forEach(pad => {
+                    pad.height += 60;
+                    wait(5, () => pad.height -= 60);
+                });
+            } else if (p.type === "FAKE") {
+                add([circle(10), pos(b.pos), anchor("center"), area(), color(COL_WHITE), { vel: vec2(-b.vel.x, b.vel.y * 1.1), isFake: true }, "ball", "fakeBall"]);
+            } else if (p.type === "FAST") {
+                currentBallSpeed *= 1.8;
+            }
+            destroy(p);
+        });
 
         function togglePause() {
             isPaused = !isPaused;
             if (isPaused) {
-                add([rect(width(), height()), color(COL_PURPLE), opacity(0.9), fixed(), z(100), "pauseUI"]);
-                add([robotoText("PAUSADO", 30), pos(center().x, center().y - 80), anchor("center"), color(COL_PINK), z(101), "pauseUI"]);
-                add([rect(200, 50), pos(center().x, center().y), anchor("center"), area(), color(COL_BLACK), outline(2, COL_BLUE), z(101), "pauseUI", "res"]).add([robotoText("RETOMAR", 16), anchor("center"), color(COL_BLUE)]);
-                add([rect(200, 50), pos(center().x, center().y + 70), anchor("center"), area(), color(COL_BLACK), outline(2, COL_PINK), z(101), "pauseUI", "btnExit"]).add([robotoText("MENU", 16), anchor("center"), color(COL_PINK)]);
+                add([rect(width(), height()), color(0,0,0), opacity(0.8), fixed(), z(100), "pauseUI"]);
+                add([robotoText("PAUSADO", 40, "center"), pos(center().x, center().y - 80), anchor("center"), z(101), color(COL_PINK), "pauseUI"]);
+                const btnRes = add([rect(240, 50), pos(center().x, center().y), anchor("center"), area(), color(COL_BLACK), outline(2, COL_BLUE), z(101), "pauseUI", "resumeBtn"]);
+                btnRes.add([robotoText("CONTINUAR", 16, "center"), anchor("center"), color(COL_BLUE)]);
+                const btnExit = add([rect(240, 50), pos(center().x, center().y + 70), anchor("center"), area(), color(COL_BLACK), outline(2, COL_WHITE), z(101), "pauseUI", "exitBtn"]);
+                btnExit.add([robotoText("SAIR DO JOGO", 16, "center"), anchor("center"), color(COL_WHITE)]);
             } else { destroyAll("pauseUI"); }
         }
 
         onKeyPress("escape", togglePause);
-        onClick("res", () => { if(isPaused) togglePause(); });
-        onClick("btnExit", () => { if(isPaused) go("menu_mode"); });
+        onClick("resumeBtn", togglePause);
+        onClick("exitBtn", () => go("menu_mode"));
 
         onUpdate(() => {
-            if (isSoloMode && !isPaused) {
-                let iaLimit = 0.28; // IA bem mais humana/lenta
-                let margin = 60;
-                if(difficultyMode === "normal") { iaLimit = 0.45; margin = 30; }
-                if(difficultyMode === "hard") { iaLimit = 0.75; margin = 5; }
+            if (isPaused) return;
+            get("paddle").forEach(p => {
+                if (p.pos.y < 65) p.pos.y = 65;
+                if (p.pos.y > height() - 65) p.pos.y = height() - 65;
+            });
 
-                if (ball.vel.x > 0) {
-                    const targetY = ball.pos.y + (Math.sin(time() * 2) * margin);
-                    const diff = targetY - p2.pos.y;
-                    if (Math.abs(diff) > 10) p2.move(0, (diff > 0 ? 1 : -1) * (currentBallSpeed * iaLimit));
+            let iaStr = difficultyMode === "easy" ? 0.35 : (difficultyMode === "hard" ? 0.90 : (difficultyMode === "extreme" ? 1.05 : 0.68));
+            const targetBall = get("realBall")[0];
+            if (targetBall) {
+                if (gameMode === "solo") {
+                    const ia = get("ia_solo")[0];
+                    if(ia && targetBall.vel.x > 0) ia.move(0, (targetBall.pos.y - ia.pos.y) * currentBallSpeed * 0.01 * iaStr);
+                } else if (gameMode === "coop2x2" && targetBall.vel.x > 0) {
+                    const ia1 = get("ia1")[0]; const ia2 = get("ia2")[0];
+                    if(ia1) ia1.move(0, ((targetBall.pos.y < height()/2 ? targetBall.pos.y : height()*0.2) - ia1.pos.y) * currentBallSpeed * 0.01 * iaStr);
+                    if(ia2) ia2.move(0, ((targetBall.pos.y >= height()/2 ? targetBall.pos.y : height()*0.8) - ia2.pos.y) * currentBallSpeed * 0.01 * iaStr);
                 }
             }
         });
 
-        onKeyDown("w", () => { if (!isPaused && p1.pos.y > 60) p1.move(0, -PADDLE_SPEED); });
-        onKeyDown("s", () => { if (!isPaused && p1.pos.y < height()-60) p1.move(0, PADDLE_SPEED); });
-        onKeyDown("up", () => { if (!isPaused && !isSoloMode && p2.pos.y > 60) p2.move(0, -PADDLE_SPEED); });
-        onKeyDown("down", () => { if (!isPaused && !isSoloMode && p2.pos.y < height()-60) p2.move(0, PADDLE_SPEED); });
-
-        loop(1, () => { if (!isPaused) currentBallSpeed += ACCELERATION; });
+        onKeyDown("w", () => { if(!isPaused) get("p1")[0]?.move(0, -PADDLE_SPEED); });
+        onKeyDown("s", () => { if(!isPaused) get("p1")[0]?.move(0, PADDLE_SPEED); });
+        onKeyDown("up", () => { 
+            if(!isPaused) {
+                const p = gameMode === "local" ? get("p2")[0] : get("p2_coop")[0];
+                p?.move(0, -PADDLE_SPEED);
+            }
+        });
+        onKeyDown("down", () => { 
+            if(!isPaused) {
+                const p = gameMode === "local" ? get("p2")[0] : get("p2_coop")[0];
+                p?.move(0, PADDLE_SPEED);
+            }
+        });
 
         onUpdate("ball", (b) => {
             if (isPaused) return;
             b.move(b.vel.unit().scale(currentBallSpeed));
             if (b.pos.y <= 15 || b.pos.y >= height()-15) b.vel.y = -b.vel.y;
-            if (b.pos.x < 0) { score2++; resetBall(1); }
-            if (b.pos.x > width()) { score1++; resetBall(-1); }
+            if (b.pos.x < 0) { if(!b.isFake) { score2++; resetBall(1); } else destroy(b); }
+            if (b.pos.x > width()) { if(!b.isFake) { score1++; resetBall(-1); } else destroy(b); }
         });
 
-        ball.onCollide("paddle", (p) => {
-            ball.color = p.color;
-            ball.vel.x = -ball.vel.x;
-            ball.vel.y = (ball.pos.y - p.pos.y) * 8;
+        onCollide("ball", "paddle", (b, p) => {
+            b.vel.x = -b.vel.x;
+            b.vel.y = (b.pos.y - p.pos.y) * 14;
+            shake(1.5);
         });
 
         function resetBall(dir) {
-            scoreLabel.text = `${score1.toString().padStart(2, '0')}  ${score2.toString().padStart(2, '0')}`;
-            if (score1 >= WIN_SCORE || score2 >= WIN_SCORE) go("win", score1 >= WIN_SCORE ? nameP1 : nameP2);
-            ball.pos = center();
+            scoreLabel.text = `${score1.toString().padStart(2, '0')}   ${score2.toString().padStart(2, '0')}`;
+            if (score1 >= WIN_SCORE || score2 >= WIN_SCORE) go("win");
+            destroyAll("fakeBall");
+            destroyAll("powerup");
+            const b = get("realBall")[0];
+            b.pos = center();
             currentBallSpeed = INITIAL_BALL_SPEED;
-            ball.vel = vec2(INITIAL_BALL_SPEED * dir, INITIAL_BALL_SPEED);
+            b.vel = vec2(INITIAL_BALL_SPEED * dir, INITIAL_BALL_SPEED);
         }
     });
 
-    scene("win", (winner) => {
-        add([robotoText(`${winner}\nVENCEU`, 48, "center"), pos(center()), anchor("center"), color(COL_BLUE)]);
-        add([robotoText("CLIQUE PARA REINICIAR", 16), pos(center().x, center().y + 120), anchor("center"), color(COL_PINK)]);
+    scene("win", () => {
+        let winName = score1 >= WIN_SCORE ? (gameMode === "coop2x2" ? `${nameP1} & ${nameP2}` : nameP1) : (gameMode === "local" ? nameP2 : "IA SYSTEM");
+        add([robotoText("VITÓRIA", 32, "center"), pos(center().x, center().y - 80), anchor("center"), color(COL_PINK)]);
+        add([robotoText(winName, 50, "center"), pos(center()), anchor("center"), color(COL_BLUE)]);
         onClick(() => go("menu_mode"));
     });
 
-    onLoad(() => go("menu_mode"));
+    go("menu_mode");
 </script>
 </body>
 </html>
